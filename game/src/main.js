@@ -85,6 +85,7 @@ function resetWorld() {
   respawn();
   renderer.rebuild(state.world);
   renderer.setCores(state.cores);
+  renderer.setRoll(state.gravity.sign);
   state.eye = eyePosition(state.player, state.gravity.sign);
   state.look = lookDirection(state.player, state.gravity.sign);
 }
@@ -122,6 +123,7 @@ function flipNow() {
   renderer.rebuild(state.world);
   state.player.vy *= 0.12;
   audio.flip();
+  hud.flash('mint');
   if (sign < 0) hud.toast('Down is up. The ceiling is the floor now.');
   else hud.toast(moved > 0 ? 'Down is down again — loose grit settles with you.' : 'Down is down again.');
 }
@@ -156,6 +158,7 @@ function placeAt(hit) {
 function hurt() {
   state.health -= 1;
   audio.hurt();
+  hud.flash('rose');
   if (state.health <= 0) {
     state.mode = MODE.LOST;
     hud.showScreen(MODE.LOST);
@@ -219,6 +222,7 @@ function updatePlay(dt) {
     state.mode = MODE.WON;
     hud.showScreen(MODE.WON);
     audio.win();
+    hud.flash('mint');
     document.exitPointerLock?.();
     return;
   }
@@ -268,6 +272,7 @@ function refreshHud() {
     found: state.found,
     total: state.total,
     time: state.time,
+    side: state.gravity.sign,
   });
 }
 
@@ -275,6 +280,7 @@ function runShots() {
   resetWorld();
   stageShot(shotName, state);
   renderer.rebuild(state.world);
+  renderer.setRoll(state.gravity.sign);
   state.eye = eyePosition(state.player, state.gravity.sign);
   state.look = lookDirection(state.player, state.gravity.sign);
   resize();

@@ -172,13 +172,20 @@ export function generateIsland(world, seed) {
   const cores = sunCores.concat(skyCores);
 
   // --- Spawn points: the crown of the main island, and the same column's ceiling face. ---
+  // Prefer a crown with ceiling overhead, so the very first flip lands on the inverted island
+  // instead of carrying the diver up through a skylight and into the rift.
   let spawnX = CENTER_X;
   let spawnZ = CENTER_Z;
   let bestTop = -999;
+  let bestScore = -Infinity;
   for (let z = CENTER_Z - 5; z <= CENTER_Z + 5; z += 1) {
     for (let x = CENTER_X - 5; x <= CENTER_X + 5; x += 1) {
       const top = mainTop[z * sx + x];
-      if (top > bestTop) {
+      if (top < -900) continue;
+      const sheltered = ceilBottom[z * sx + x] > -900;
+      const score = top + (sheltered ? 1000 : 0);
+      if (score > bestScore) {
+        bestScore = score;
         bestTop = top;
         spawnX = x;
         spawnZ = z;

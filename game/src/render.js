@@ -175,6 +175,13 @@ export function createRenderer(canvas) {
   scene.add(dust);
 
   let clock = 0;
+  // The flip is a real 180 degree roll about the view axis, eased so the world turns over rather
+  // than cutting. Gravity itself changes at once; only the camera catches up.
+  let roll = 0;
+
+  function setRoll(sign) {
+    roll = sign > 0 ? 0 : Math.PI;
+  }
 
   function resize(width, height) {
     renderer.setSize(width, height, false);
@@ -200,9 +207,13 @@ export function createRenderer(canvas) {
   function draw(state, dt) {
     const eye = state.eye;
     const look = state.look;
-    camera.up.set(0, state.gravity.sign, 0);
+    const target = state.gravity.sign > 0 ? 0 : Math.PI;
+    roll += (target - roll) * (1 - Math.exp(-9 * dt));
+    if (Math.abs(target - roll) < 0.002) roll = target;
+    camera.up.set(0, 1, 0);
     camera.position.set(eye.x, eye.y, eye.z);
     camera.lookAt(eye.x + look.x, eye.y + look.y, eye.z + look.z);
+    camera.rotateZ(roll);
     sky.position.copy(camera.position);
     if (state.hit) {
       highlight.visible = true;
@@ -214,5 +225,5 @@ export function createRenderer(canvas) {
     renderer.render(scene, camera);
   }
 
-  return { rebuild, setCores, resize, draw };
+  return { rebuild, setCores, resize, draw, setRoll };
 }

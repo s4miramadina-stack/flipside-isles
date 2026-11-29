@@ -93,12 +93,25 @@ export function stageShot(name, state) {
     state.gravity.sign = -1;
     state.flip.charge = 1;
     state.health = 2;
-    state.player = ceilingSpawn(state.gen.ceilingSpawn.x - 0.5, state.gen.ceilingSpawn.z - 0.5, state.gen.ceilingSpawn.y + 1.752);
+    // Stand near the ceiling's rim, looking back across at the sunlit island, so the frame holds the
+    // inverted floor underfoot and the island it mirrors overhead.
+    let rimX = state.gen.ceilingSpawn.x - 0.5;
+    let rimZ = state.gen.ceilingSpawn.z - 0.5;
+    for (let step = 0; step < 40; step += 1) {
+      const angle = (step / 40) * Math.PI * 2;
+      const x = Math.floor(32 + Math.cos(angle) * 13);
+      const z = Math.floor(32 + Math.sin(angle) * 13);
+      if (state.gen.ceilBottom[z * WORLD.sx + x] > -900) {
+        rimX = x;
+        rimZ = z;
+        break;
+      }
+    }
+    const rimBottom = state.gen.ceilBottom[rimZ * WORLD.sx + rimX];
+    state.player = ceilingSpawn(rimX, rimZ, rimBottom < -900 ? state.gen.ceilingSpawn.y + 1.752 : rimBottom);
     state.eye = { x: state.player.x, y: state.player.y + 0.25, z: state.player.z };
-    aimAt(state, { x: 32, y: 2, z: 32 });
-    // Near-horizontal so both the ceiling underfoot and the island below stay in frame.
-    state.player.pitch = 0.12;
-    state.player.yaw += 0.55;
+    aimAt(state, { x: 32, y: 3, z: 32 });
+    state.player.pitch = Math.min(0.42, Math.max(0.16, state.player.pitch));
     state.time = 118;
     return;
   }

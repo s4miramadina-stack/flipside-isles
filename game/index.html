@@ -28,9 +28,36 @@
   #hearts { font-size: 22px; line-height: 1; letter-spacing: 5px; text-shadow: 0 2px 8px rgba(0,0,0,.55); }
   .heart { color: var(--rose); }
   .heart.spent { color: rgba(255, 255, 255, 0.18); }
-  #charge { display: flex; gap: 5px; margin-top: 10px; }
-  .pip { width: 20px; height: 6px; border-radius: 1px; background: rgba(220, 250, 250, 0.16); }
+  #flip-meter { margin-top: 10px; width: 86px; }
+  #flip-row { display: flex; align-items: center; gap: 8px; }
+  #flip-label {
+    font-size: 9px; letter-spacing: 0.28em; text-transform: uppercase;
+    color: rgba(220, 250, 250, 0.55);
+  }
+  #charge { display: flex; gap: 4px; }
+  .pip { width: 18px; height: 6px; border-radius: 1px; background: rgba(220, 250, 250, 0.16); }
   .pip.lit { background: var(--mint); box-shadow: 0 0 10px rgba(125, 232, 195, 0.55); }
+  #charge-track { height: 3px; margin-top: 6px; background: rgba(220, 250, 250, 0.12); overflow: hidden; }
+  #charge-fill { height: 100%; width: 0%; background: var(--mint); box-shadow: 0 0 8px rgba(125, 232, 195, 0.5); }
+  #charge-track.cooling #charge-fill { background: var(--amber); box-shadow: 0 0 8px rgba(255, 207, 107, 0.5); }
+
+  #side {
+    position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+    padding: 5px 12px 4px; border: 1px solid rgba(125, 232, 195, 0.4); border-radius: 2px;
+    background: rgba(8, 17, 32, 0.55); color: var(--mint);
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 10px;
+    letter-spacing: 0.3em; text-transform: uppercase; text-indent: 0.3em;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+  }
+  #side.under { color: var(--amber); border-color: rgba(255, 207, 107, 0.45); }
+  #side.under::after { content: " ↑"; letter-spacing: 0; }
+
+  #flash {
+    position: fixed; inset: 0; z-index: 20; pointer-events: none;
+    background: var(--mint); opacity: 0; transition: opacity 0.3s ease;
+  }
+  #flash.on { opacity: 0.42; }
+  #flash.rose { background: var(--rose); }
 
   #score { text-align: right; text-shadow: 0 2px 8px rgba(0,0,0,.55); }
   #score-lab { font-size: 10px; letter-spacing: 0.34em; color: rgba(220, 250, 250, 0.65); text-transform: uppercase; }
@@ -128,7 +155,10 @@
   <div id="topbar">
     <div>
       <div id="hearts"></div>
-      <div id="charge"></div>
+      <div id="flip-meter">
+        <div id="flip-row"><span id="flip-label">Flip</span><div id="charge"></div></div>
+        <div id="charge-track"><div id="charge-fill"></div></div>
+      </div>
     </div>
     <div id="score">
       <div id="score-lab">Glide cores</div>
@@ -136,10 +166,13 @@
       <div id="clock">00:00</div>
     </div>
   </div>
+  <div id="side" class="hidden">Top side</div>
   <div id="crosshair"></div>
   <div id="toast"></div>
   <div id="hint"><b>WASD</b> move · <b>Space</b> jump · <b>F</b> flip gravity · <b>LMB</b> break · <b>RMB</b> place · <b>1-4</b> block</div>
 </div>
+
+<div id="flash"></div>
 
 <div class="screen" id="title">
   <div class="panel">

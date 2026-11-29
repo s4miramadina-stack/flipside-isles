@@ -17,6 +17,32 @@ export function createAudio() {
     return ctx;
   }
 
+  // A breath of filtered noise for the flip: the air changing sides.
+  function whoosh(duration = 0.46, gain = 0.055) {
+    const audio = ensure();
+    if (!audio || muted) return;
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+    const frames = Math.max(1, Math.floor(audio.sampleRate * duration));
+    const buffer = audio.createBuffer(1, frames, audio.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < frames; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / frames);
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    const band = audio.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 0.9;
+    const now = audio.currentTime;
+    band.frequency.setValueAtTime(260, now);
+    band.frequency.exponentialRampToValueAtTime(1500, now + duration * 0.35);
+    band.frequency.exponentialRampToValueAtTime(220, now + duration);
+    const amp = audio.createGain();
+    amp.gain.setValueAtTime(0.0001, now);
+    amp.gain.exponentialRampToValueAtTime(gain, now + 0.05);
+    amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    source.connect(band).connect(amp).connect(audio.destination);
+    source.start(now);
+  }
+
   function tone(freq, duration, type = 'sine', gain = 0.08, slide = 0, delay = 0) {
     const audio = ensure();
     if (!audio || muted) return;
@@ -51,8 +77,10 @@ export function createAudio() {
       tone(990, 0.18, 'sine', 0.05, 200, 0.07);
     },
     flip() {
-      tone(220, 0.32, 'sine', 0.07, 420);
-      tone(110, 0.34, 'triangle', 0.05, -40, 0.02);
+      whoosh();
+      tone(220, 0.32, 'sine', 0.06, 420);
+      tone(110, 0.34, 'triangle', 0.045, -40, 0.02);
+      tone(880, 0.16, 'sine', 0.03, -260, 0.2);
     },
     hurt() {
       tone(180, 0.3, 'sawtooth', 0.06, -110);
