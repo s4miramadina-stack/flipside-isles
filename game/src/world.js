@@ -1,99 +1,96 @@
-// The block grid: generation from a seed (rolling ground, a dirt crust over stone, sand pockets,
-// six gems in the stone and lava pools at the bottom), reading and writing cells, digging and
-// placing, and the twist: sand that nothing holds up falls, a tile at a time.
-import { AIR, BEDROCK, BLOCKS, DIRT, FALL_EVERY, GEM, GEMS, GRASS, LAVA, LAVA_POOLS, SAND, STONE, WORLD } from './config.js';
+// The voxel world itself: a flat grid of block ids, the solid test the diver and the camera ray lean
+// on, and a DDA raycast that names the block under the crosshair and the face it was hit on.
+import { BLOCK, BLOCKS, WORLD } from './config.js';
 
-export function createWorld(random) {
-  const w = WORLD.width;
-  const h = WORLD.height;
-  const cells = new Uint8Array(w * h);
-  const state = { cells, gems: [], surface: new Int16Array(w), fallClock: 0 };
+export function createWorld() {
+  const blocks = new Uint8Array(WORLD.sx * WORLD.sy * WORLD.sz);
+  const floorY = WORLD.yMin;
 
-  const index = (x, y) => y * w + x;
-  const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
-  const get = (x, y) => (inside(x, y) ? cells[index(x, y)] : BEDROCK);
-  const set = (x, y, id) => {
-    if (inside(x, y)) cells[index(x, y)] = id;
-  };
-  const solid = (x, y) => BLOCKS[get(x, y)].solid;
-
-  function generate() {
-    cells.fill(AIR);
-    state.gems.length = 0;
-    let ground = WORLD.surface;
-    for (let x = 0; x < w; x += 1) {
-      ground += Math.round((random() - 0.5) * 2.2);
-      ground = Math.max(WORLD.surface - 4, Math.min(WORLD.surface + 4, ground));
-      state.surface[x] = ground;
-      for (let y = ground; y < h; y += 1) {
-        const depth = y - ground;
-        set(x, y, depth === 0 ? GRASS : depth < 4 ? DIRT : STONE);
-      }
-      set(x, h - 1, BEDROCK);
-    }
-    // Sand pockets just under the crust.
-    for (let pocket = 0; pocket < 9; pocket += 1) {
-      const cx = Math.floor(random() * w);
-      const cy = state.surface[cx] + 3 + Math.floor(random() * 6);
-      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -2; dx <= 2; dx += 1) if (get(cx + dx, cy + dy) === STONE) set(cx + dx, cy + dy, SAND);
-    }
-    // Lava pools near the bottom, each a shallow basin.
-    for (let pool = 0; pool < LAVA_POOLS; pool += 1) {
-      const cx = 6 + Math.floor(random() * (w - 12));
-      for (let dx = -3; dx <= 3; dx += 1) for (let dy = 0; dy < 2; dy += 1) set(cx + dx, h - 3 - dy, LAVA);
-    }
-    // The gems, spread across the width and buried in stone.
-    for (let gem = 0; gem < GEMS; gem += 1) {
-      const x = Math.floor(((gem + 0.5) / GEMS) * w + (random() - 0.5) * 6);
-      const y = state.surface[Math.max(0, Math.min(w - 1, x))] + 7 + Math.floor(random() * (h - WORLD.surface - 14));
-      set(x, y, GEM);
-      state.gems.push([x, y]);
-    }
+  function index(x, y, z) {
+    return ((y - floorY) * WORLD.sz + z) * WORLD.sx + x;
   }
 
-  /** Dig the cell; returns the block that was there (grass digs out as dirt), or AIR when nothing could be dug. */
-  function dig(x, y) {
-    const id = get(x, y);
-    if (id === AIR || id === BEDROCK || id === LAVA || !inside(x, y)) return AIR;
-    set(x, y, AIR);
-    return id === GRASS ? DIRT : id;
+  function inBounds(x, y, z) {
+    return x >= 0 && x < WORLD.sx && z >= 0 && z < WORLD.sz && y >= floorY && y < floorY + WORLD.sy;
   }
 
-  /** Place block `id` in an empty cell; false when the cell is taken. */
-  function place(x, y, id) {
-    if (!inside(x, y) || get(x, y) !== AIR) return false;
-    set(x, y, id);
-    return true;
+  function get(x, y, z) {
+    if (!inBounds(x, y, z)) return BLOCK.AIR;
+    return blocks[index(x, y, z)];
   }
 
-  /** The twist: every loose block with air (or lava) under it drops one tile. Returns how many fell. */
-  function settle(dt) {
-    state.fallClock += dt;
-    if (state.fallClock < FALL_EVERY) return 0;
-    state.fallClock -= FALL_EVERY;
-    let fell = 0;
-    for (let y = h - 2; y >= 0; y -= 1) {
-      for (let x = 0; x < w; x += 1) {
-        const id = get(x, y);
-        if (!BLOCKS[id].loose) continue;
-        const below = get(x, y + 1);
-        if (below === AIR || below === LAVA) {
-          set(x, y + 1, below === LAVA ? STONE : id);
-          set(x, y, AIR);
-          fell += 1;
-        }
-      }
-    }
-    return fell;
+  function set(x, y, z, id) {
+    if (!inBounds(x, y, z)) return;
+    blocks[index(x, y, z)] = id;
   }
 
-  /** The top solid cell of column x. */
-  function topAt(x) {
-    for (let y = 0; y < h; y += 1) if (solid(x, y)) return y;
-    return h - 1;
+  function solid(x, y, z) {
+    const id = get(x, y, z);
+    return id !== BLOCK.AIR && BLOCKS[id].solid;
   }
 
-  generate();
-  return { state, get, set, solid, dig, place, settle, topAt, generate, width: w, height: h };
+  function solidId(x, y, z) {
+    return get(x, y, z);
+  }
+
+  return { blocks, extent: WORLD, get, set, solid, solidId, inBounds };
 }
 
+/**
+ * Walk the grid from `origin` along the unit-ish vector `dir` and return the first solid block, with
+ * the axis and sign of the face the ray entered. Grading the slabs per axis keeps it exact even when
+ * the ray starts a hair from a block boundary.
+ */
+export function raycast(world, origin, dir, maxDist) {
+  let x = Math.floor(origin.x);
+  let y = Math.floor(origin.y);
+  let z = Math.floor(origin.z);
+
+  const stepX = dir.x > 0 ? 1 : dir.x < 0 ? -1 : 0;
+  const stepY = dir.y > 0 ? 1 : dir.y < 0 ? -1 : 0;
+  const stepZ = dir.z > 0 ? 1 : dir.z < 0 ? -1 : 0;
+
+  const tDeltaX = stepX === 0 ? Infinity : Math.abs(1 / dir.x);
+  const tDeltaY = stepY === 0 ? Infinity : Math.abs(1 / dir.y);
+  const tDeltaZ = stepZ === 0 ? Infinity : Math.abs(1 / dir.z);
+
+  const fracX = origin.x - x;
+  const fracY = origin.y - y;
+  const fracZ = origin.z - z;
+
+  let tMaxX = stepX === 0 ? Infinity : stepX > 0 ? (1 - fracX) * tDeltaX : fracX * tDeltaX;
+  let tMaxY = stepY === 0 ? Infinity : stepY > 0 ? (1 - fracY) * tDeltaY : fracY * tDeltaY;
+  let tMaxZ = stepZ === 0 ? Infinity : stepZ > 0 ? (1 - fracZ) * tDeltaZ : fracZ * tDeltaZ;
+
+  let nx = 0;
+  let ny = 0;
+  let nz = 0;
+
+  for (let guard = 0; guard < 256; guard += 1) {
+    if (world.solidId(x, y, z) !== 0) return { x, y, z, nx, ny, nz, id: world.solidId(x, y, z) };
+    if (tMaxX <= tMaxY && tMaxX <= tMaxZ) {
+      if (tMaxX > maxDist) return null;
+      x += stepX;
+      tMaxX += tDeltaX;
+      nx = -stepX;
+      ny = 0;
+      nz = 0;
+    } else if (tMaxY <= tMaxZ) {
+      if (tMaxY > maxDist) return null;
+      y += stepY;
+      tMaxY += tDeltaY;
+      nx = 0;
+      ny = -stepY;
+      nz = 0;
+    } else {
+      if (tMaxZ > maxDist) return null;
+      z += stepZ;
+      tMaxZ += tDeltaZ;
+      nx = 0;
+      ny = 0;
+      nz = -stepZ;
+    }
+    if (Math.min(tMaxX, tMaxY, tMaxZ) > maxDist) return null;
+  }
+  return null;
+}

@@ -1,78 +1,128 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one starts a fresh world from the seed
-// and plays the real rules forward: the digger walks, digs a shaft down toward the nearest gems and
-// builds a few blocks (the sand falls, as the twist says), so the same seed always gives the same frame.
-import { GEM, LAVA, STEP } from './config.js';
-import { MODE_PLAY, MODE_TITLE } from './game.js';
+// The four scenes behind ?shot=start|flip|build|lose. Each stages the real game state - a genuine
+// world from the seed, the real inverted ceiling, blocks actually in the grid - so a screenshot is a
+// render of the game's own code, and the same seed always frames the same shot.
+import { BLOCK, MODE, WORLD } from './config.js';
+import { ceilingSpawn, surfaceSpawn } from './player.js';
 
-/** Hold the controls for `seconds` of play. */
-function play(game, seconds, controls) {
-  for (let t = 0; t < seconds; t += STEP) game.step(STEP, { move: 0, jump: false, slot: -1, dig: false, place: false, mouse: { x: 0, y: 0 }, ...controls });
+function topAt(state, x, z) {
+  if (x < 0 || z < 0 || x >= WORLD.sx || z >= WORLD.sz) return -999;
+  return state.gen.mainTop[z * WORLD.sx + x];
 }
 
-/** Dig straight down under the digger (both columns its body stands on) `depth` tiles, a tile at a time, falling as it goes. */
-function digDown(game, depth) {
-  for (let i = 0; i < depth; i += 1) {
-    const b = game.player.body;
-    const y = Math.floor(b.y + 1.75);
-    game.digAt(Math.floor(b.x), y);
-    game.digAt(Math.floor(b.x + 0.74), y);
-    play(game, 0.3, {});
-  }
+function aimAt(state, target) {
+  const eye = state.eye;
+  const dx = target.x - eye.x;
+  const dy = target.y - eye.y;
+  const dz = target.z - eye.z;
+  const flat = Math.hypot(dx, dz) || 1;
+  state.player.yaw = Math.atan2(dx, dz);
+  state.player.pitch = Math.atan2(dy * state.gravity.sign, flat);
 }
 
-/** Dig the cells beside the digger, `steps` columns toward `side` (-1 or 1), walking into the gap. */
-function tunnel(game, side, steps) {
-  for (let i = 0; i < steps; i += 1) {
-    const b = game.player.body;
-    const x = Math.floor(b.x + 0.35) + side;
-    const y = Math.floor(b.y + 1.2);
-    game.digAt(x, y);
-    game.digAt(x, y - 1);
-    play(game, 0.1, { move: side });
+/** A small shelter the diver raised: stone walls, brick quoins, a doorway, a moss roof light and a path. */
+function raiseShelter(world, x, z, top) {
+  // Clear the building plot so the shelter stands alone on open turf.
+  for (let dz = -5; dz <= 5; dz += 1) {
+    for (let dx = -5; dx <= 5; dx += 1) {
+      for (let y = top + 1; y <= top + 8; y += 1) world.set(x + dx, y, z + dz, BLOCK.AIR);
+    }
   }
+  // Floor.
+  for (let dz = -2; dz <= 2; dz += 1) {
+    for (let dx = -2; dx <= 2; dx += 1) world.set(x + dx, top + 1, z + dz, BLOCK.STONE);
+  }
+  // Walls with a doorway on the near side, brick at every corner.
+  for (let y = top + 2; y <= top + 4; y += 1) {
+    for (let dz = -2; dz <= 2; dz += 1) {
+      for (let dx = -2; dx <= 2; dx += 1) {
+        if (Math.abs(dx) !== 2 && Math.abs(dz) !== 2) continue;
+        const corner = Math.abs(dx) === 2 && Math.abs(dz) === 2;
+        const door = dz === -2 && dx === 0 && y <= top + 3;
+        if (door) continue;
+        world.set(x + dx, y, z + dz, corner ? BLOCK.BRICK : BLOCK.STONE);
+      }
+    }
+  }
+  // Roof, with a glowing centre.
+  for (let dz = -2; dz <= 2; dz += 1) {
+    for (let dx = -2; dx <= 2; dx += 1) {
+      const edge = Math.abs(dx) === 2 || Math.abs(dz) === 2;
+      world.set(x + dx, top + 5, z + dz, edge ? BLOCK.BRICK : BLOCK.MOSS);
+    }
+  }
+  // Path from the doorway toward whoever is looking.
+  for (let i = 3; i <= 8; i += 1) world.set(x, top + 1, z - i, i % 2 === 0 ? BLOCK.GRIT : BLOCK.STONE);
+  world.set(x - 3, top + 2, z - 2, BLOCK.MOSS);
+  world.set(x + 3, top + 2, z - 2, BLOCK.GRIT);
+  world.set(x + 3, top + 3, z - 2, BLOCK.GRIT);
 }
 
-/**
- * Set `game` to the named scene (start, play or end; any other name is start), returning the best time
- * the screen shows.
- */
-export function stageShot(name, game) {
-  game.reset();
-  if (name !== 'play' && name !== 'end') {
-    game.run.mode = MODE_TITLE;
-    return 0;
-  }
-  game.run.mode = MODE_PLAY;
-  play(game, 0.5, {});
-  // Walk to the column above the shallowest gem and dig down to its row, then tunnel to it.
-  const b = game.player.body;
-  const gems = game.world.state.gems.slice().sort((p, q) => p[1] - q[1] || Math.abs(p[0] - b.x) - Math.abs(q[0] - b.x));
-  const [gx, gy] = gems[0];
-  const side = gx > b.x ? 1 : -1;
-  for (let i = 0; i < 400 && Math.floor(game.player.body.x + 0.35) !== gx - side * 3; i += 1) play(game, 0.05, { move: side, jump: true });
-  play(game, 0.6, {});
-  digDown(game, Math.max(0, gy - Math.floor(game.player.body.y + 1.7) + 1));
-  tunnel(game, side, 4);
-  if (game.world.get(gx, gy) === GEM) game.digAt(gx, gy);
-  // Build a short stair back up: dirt, then sand on it, which holds; sand placed over the gap would drop.
-  game.run.slot = 0;
-  const px = Math.floor(game.player.body.x + 0.35) - side;
-  const py = Math.floor(game.player.body.y);
-  game.placeAt(px, py);
-  game.run.slot = 1;
-  game.placeAt(px, py - 1);
-  play(game, 1.2, {});
-  game.run.time += 71;
-  game.run.message = `Gem ${game.run.gems} of 6`;
-  if (name === 'end') {
-    // Head for the nearest lava pool and dig down into it, as a greedy digger does: the run ends in the lava.
-    let lavaX = -1;
-    for (let x = 0; x < game.world.width; x += 1) if (game.world.get(x, game.world.height - 3) === LAVA && (lavaX < 0 || Math.abs(x - game.player.body.x) < Math.abs(lavaX - game.player.body.x))) lavaX = x;
-    const way = lavaX > game.player.body.x ? 1 : -1;
-    for (let i = 0; i < 60 && (lavaX + 0.5 - (game.player.body.x + 0.375)) * way > 0.5; i += 1) tunnel(game, way, 1);
-    for (let i = 0; i < 60 && game.run.mode === MODE_PLAY; i += 1) digDown(game, 1);
-    game.run.time += 40;
-  }
-  return 0;
-}
+export function stageShot(name, state) {
+  state.mode = MODE.PLAY;
+  state.gravity.sign = 1;
+  state.flip.charge = 2;
+  state.flip.timer = 0;
+  state.health = 3;
+  state.selected = BLOCK.STONE;
+  state.player = surfaceSpawn(state.gen.spawn.x - 0.5, state.gen.spawn.z - 0.5, state.gen.spawn.y - 1.001);
+  state.player.yaw = 0.6;
+  state.player.pitch = 0.05;
+  state.time = 84;
+  state.hit = null;
 
+  if (name === 'start') {
+    state.mode = MODE.TITLE;
+    state.time = 0;
+    state.player.yaw = 0.9;
+    state.player.pitch = 0.06;
+    return;
+  }
+
+  // The sunlit face holds half the score in every staged scene past the title.
+  for (let i = 0; i < 4 && i < state.cores.length; i += 1) state.cores[i].taken = true;
+
+  if (name === 'lose') {
+    state.health = 0;
+    state.time = 143;
+    state.mode = MODE.LOST;
+    state.player.pitch = -0.35;
+    return;
+  }
+
+  if (name === 'flip') {
+    state.gravity.sign = -1;
+    state.flip.charge = 1;
+    state.health = 2;
+    state.player = ceilingSpawn(state.gen.ceilingSpawn.x - 0.5, state.gen.ceilingSpawn.z - 0.5, state.gen.ceilingSpawn.y + 1.752);
+    state.eye = { x: state.player.x, y: state.player.y + 0.25, z: state.player.z };
+    aimAt(state, { x: 32, y: 2, z: 32 });
+    // Near-horizontal so both the ceiling underfoot and the island below stay in frame.
+    state.player.pitch = 0.12;
+    state.player.yaw += 0.55;
+    state.time = 118;
+    return;
+  }
+
+  // build: a lookout raised over the island's crown, seen from the rim.
+  const bx = Math.floor(state.gen.spawn.x);
+  const bz = Math.floor(state.gen.spawn.z);
+  const top = topAt(state, bx, bz);
+  raiseShelter(state.world, bx, bz, top);
+  state.cores[4].taken = true;
+
+  let px = bx - 3;
+  let pz = bz - 12;
+  let spot = topAt(state, px, pz);
+  if (spot < -900) {
+    px = bx + 7;
+    pz = bz + 6;
+    spot = topAt(state, px, pz);
+  }
+  state.player.x = px + 0.5;
+  state.player.z = pz + 0.5;
+  state.player.y = Math.max(top, spot) + 1.001;
+  state.time = 96;
+  state.eye = { x: state.player.x, y: state.player.y + 1.5, z: state.player.z };
+  aimAt(state, { x: bx + 0.5, y: top + 3.2, z: bz + 0.5 });
+  state.player.pitch = Math.max(state.player.pitch, -0.18);
+}

@@ -1,62 +1,99 @@
-// Keyboard and mouse. Held keys walk and jump; the mouse aims at a cell; left click digs and right
-// click places; 1 to 3 pick the block. One-shot presses (start, pause, restart) are queued as bit
-// flags and taken once by the loop.
+// Keyboard and mouse, with pointer lock so mouselook and clicking stay in the game. Held keys are
+// polled, one-shot presses are collected and cleared at the end of each frame, and the mouse delta is
+// drained once per frame so a fast flick never double-counts.
+const PREVENT = new Set(['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyR', 'Tab']);
 
-export const ACTION_CONFIRM = 1;
-export const ACTION_PAUSE = 2;
-
-export function createInput(canvas, view) {
+export function createInput(canvas) {
   const held = new Set();
-  const mouse = { x: view.width / 2, y: view.height / 2, dig: false, place: false };
-  let actions = 0;
-  let slot = -1;
+  const pressed = new Set();
+  let dx = 0;
+  let dy = 0;
+  let dig = false;
+  let place = false;
+  let wheel = 0;
 
   window.addEventListener('keydown', (event) => {
-    if (['Space', 'Enter'].includes(event.code) && !event.repeat) actions |= ACTION_CONFIRM;
-    if (['KeyP', 'Escape'].includes(event.code) && !event.repeat) actions |= ACTION_PAUSE;
-    if (/^Digit[1-3]$/.test(event.code)) slot = Number(event.code.slice(5)) - 1;
+    if (PREVENT.has(event.code)) event.preventDefault();
+    if (!event.repeat) pressed.add(event.code);
     held.add(event.code);
-    if (event.code.startsWith('Arrow') || event.code === 'Space') event.preventDefault();
   });
   window.addEventListener('keyup', (event) => held.delete(event.code));
   window.addEventListener('blur', () => held.clear());
+
+  canvas.addEventListener('mousedown', (event) => {
+    if (document.pointerLockElement !== canvas) {
+      try {
+        const request = canvas.requestPointerLock?.();
+        if (request && typeof request.catch === 'function') request.catch(() => {});
+      } catch {
+        // A refused lock is not fatal; the click does nothing this frame.
+      }
+      return;
+    }
+    if (event.button === 0) dig = true;
+    if (event.button === 2) place = true;
+  });
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-  canvas.addEventListener('pointermove', (event) => {
-    const box = canvas.getBoundingClientRect();
-    mouse.x = ((event.clientX - box.left) / box.width) * view.width;
-    mouse.y = ((event.clientY - box.top) / box.height) * view.height;
+  window.addEventListener('mousemove', (event) => {
+    if (document.pointerLockElement !== canvas) return;
+    dx += event.movementX;
+    dy += event.movementY;
   });
-  canvas.addEventListener('pointerdown', (event) => {
-    if (event.button === 0) mouse.dig = true;
-    if (event.button === 2) mouse.place = true;
-    actions |= ACTION_CONFIRM;
-  });
+  window.addEventListener(
+    'wheel',
+    (event) => {
+      if (document.pointerLockElement !== canvas) return;
+      wheel += Math.sign(event.deltaY);
+      event.preventDefault();
+    },
+    { passive: false },
+  );
 
   return {
-    mouse,
-    move() {
-      const left = held.has('KeyA') || held.has('ArrowLeft');
-      const right = held.has('KeyD') || held.has('ArrowRight');
-      return (right ? 1 : 0) - (left ? 1 : 0);
+    isDown(code) {
+      return held.has(code);
     },
-    jump() {
-      return held.has('KeyW') || held.has('ArrowUp') || held.has('Space');
+    takePressed(code) {
+      const had = pressed.has(code);
+      pressed.delete(code);
+      return had;
     },
-    takeSlot() {
-      const taken = slot;
-      slot = -1;
-      return taken;
-    },
-    takeClicks() {
-      const clicks = { dig: mouse.dig, place: mouse.place };
-      mouse.dig = false;
-      mouse.place = false;
-      return clicks;
+    takeLook() {
+      const out = { dx, dy };
+      dx = 0;
+      dy = 0;
+      return out;
     },
     takeActions() {
-      const taken = actions;
-      actions = 0;
-      return taken;
+      const out = { dig, place, wheel };
+      dig = false;
+      place = false;
+      wheel = 0;
+      return out;
+    },
+    movement() {
+      const forward = (held.has('KeyW') ? 1 : 0) - (held.has('KeyS') ? 1 : 0);
+      const right = (held.has('KeyD') ? 1 : 0) - (held.has('KeyA') ? 1 : 0);
+      return {
+        forward,
+        right,
+        jump: held.has('Space'),
+        sprint: held.has('ShiftLeft') || held.has('ShiftRight'),
+      };
+    },
+    requestLock() {
+      try {
+        const request = canvas.requestPointerLock?.();
+        if (request && typeof request.catch === 'function') request.catch(() => {});
+      } catch {
+        // Pointer lock can be refused (no gesture, or a browser without it): the game still runs.
+      }
+    },
+    isLocked() {
+      return document.pointerLockElement === canvas;
+    },
+    endFrame() {
+      pressed.clear();
     },
   };
 }

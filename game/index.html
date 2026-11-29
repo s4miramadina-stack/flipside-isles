@@ -3,14 +3,190 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pocket Quarry</title>
+<title>Flipside Isles</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #11141b; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; touch-action: none; }
+  :root {
+    --ink: #eefafa;
+    --mint: #7de8c3;
+    --amber: #ffcf6b;
+    --rose: #ff8f9c;
+    --deep: #081120;
+    --line: rgba(190, 235, 235, 0.22);
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #081120; color: var(--ink); }
+  body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+
+  #ui { position: fixed; inset: 0; pointer-events: none; }
+  .hidden { display: none !important; }
+
+  #topbar {
+    position: absolute; top: 18px; left: 22px; right: 22px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    font-family: "Cascadia Mono", ui-monospace, "Courier New", monospace;
+  }
+  #hearts { font-size: 22px; line-height: 1; letter-spacing: 5px; text-shadow: 0 2px 8px rgba(0,0,0,.55); }
+  .heart { color: var(--rose); }
+  .heart.spent { color: rgba(255, 255, 255, 0.18); }
+  #charge { display: flex; gap: 5px; margin-top: 10px; }
+  .pip { width: 20px; height: 6px; border-radius: 1px; background: rgba(220, 250, 250, 0.16); }
+  .pip.lit { background: var(--mint); box-shadow: 0 0 10px rgba(125, 232, 195, 0.55); }
+
+  #score { text-align: right; text-shadow: 0 2px 8px rgba(0,0,0,.55); }
+  #score-lab { font-size: 10px; letter-spacing: 0.34em; color: rgba(220, 250, 250, 0.65); text-transform: uppercase; }
+  #core-num { font-size: 30px; letter-spacing: 0.04em; color: var(--amber); margin-top: 2px; }
+  #core-num .slash { color: rgba(255, 255, 255, 0.32); font-size: 20px; }
+  #clock { font-size: 12px; letter-spacing: 0.18em; color: rgba(220, 250, 250, 0.6); margin-top: 4px; }
+
+  #crosshair {
+    position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ""; position: absolute; background: rgba(240, 255, 255, 0.85);
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.7);
+  }
+  #crosshair::before { left: 8px; top: 1px; width: 2px; height: 16px; }
+  #crosshair::after { top: 8px; left: 1px; height: 2px; width: 16px; }
+
+  #hint {
+    position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 11px; letter-spacing: 0.14em;
+    color: rgba(230, 252, 252, 0.72); text-transform: uppercase; white-space: nowrap;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  }
+  #hint b { color: var(--mint); font-weight: 600; }
+
+  #toast {
+    position: absolute; left: 50%; bottom: 62px; transform: translate(-50%, 8px);
+    padding: 9px 16px; border: 1px solid var(--line); border-radius: 2px;
+    background: rgba(8, 17, 32, 0.82); font-family: "Cascadia Mono", ui-monospace, monospace;
+    font-size: 12px; letter-spacing: 0.08em; color: var(--ink);
+    opacity: 0; transition: opacity 0.18s ease, transform 0.18s ease; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .screen {
+    position: fixed; inset: 0; display: grid; place-items: center; padding: 24px;
+    background: radial-gradient(120% 100% at 50% 0%, rgba(30, 62, 90, 0.55), rgba(6, 12, 22, 0.86));
+    backdrop-filter: blur(5px);
+  }
+  .panel {
+    width: min(660px, 100%); padding: 40px 44px 36px;
+    border: 1px solid var(--line); border-radius: 3px;
+    background: linear-gradient(160deg, rgba(12, 26, 44, 0.92), rgba(8, 16, 28, 0.9));
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+  }
+  .eyebrow {
+    margin: 0 0 16px; font-family: "Cascadia Mono", ui-monospace, monospace;
+    font-size: 10px; letter-spacing: 0.36em; text-transform: uppercase; color: var(--mint);
+  }
+  h1 {
+    margin: 0; font-family: Georgia, "Times New Roman", serif; font-weight: 400;
+    font-size: clamp(46px, 8vw, 82px); line-height: 0.92; letter-spacing: -0.025em; color: #f6fdfd;
+  }
+  h1 em { font-style: italic; color: var(--mint); }
+  .lede { margin: 18px 0 26px; font-size: 15px; line-height: 1.6; color: rgba(230, 250, 250, 0.8); max-width: 52ch; }
+  .lede b { color: var(--amber); font-weight: 600; }
+  .keys {
+    display: grid; grid-template-columns: auto 1fr; gap: 7px 18px; margin: 0 0 28px;
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 12px; color: rgba(226, 248, 248, 0.75);
+  }
+  .keys dt { color: var(--ink); letter-spacing: 0.06em; }
+  .keys dd { margin: 0; }
+  .cta {
+    appearance: none; border: 0; cursor: pointer; padding: 14px 26px;
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 12px;
+    letter-spacing: 0.24em; text-transform: uppercase;
+    color: #062018; background: var(--mint);
+    box-shadow: 0 8px 30px rgba(125, 232, 195, 0.25);
+    transition: background 0.15s ease, transform 0.15s ease;
+  }
+  .cta:hover { background: #a6f5d9; transform: translateY(-1px); }
+  .cta.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+  .cta.ghost:hover { border-color: var(--mint); color: var(--mint); background: rgba(125, 232, 195, 0.06); }
+  .stats {
+    margin: 20px 0 26px; font-family: "Cascadia Mono", ui-monospace, monospace;
+    font-size: 12px; letter-spacing: 0.12em; color: var(--amber);
+  }
+  .screen h2 {
+    margin: 0 0 10px; font-family: Georgia, serif; font-weight: 400; font-size: 40px; letter-spacing: -0.01em;
+  }
+  .screen p { margin: 0; }
+  .notes { margin: 0 0 22px; font-size: 14px; line-height: 1.6; color: rgba(230, 250, 250, 0.75); }
+  #lost h2 { color: var(--rose); }
+  #won h2 { color: var(--mint); }
+  @media (max-width: 560px) {
+    .panel { padding: 28px 24px 26px; }
+    #hint { font-size: 9px; letter-spacing: 0.06em; }
+  }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Pocket Quarry: dig through the block ground, place blocks and bring up six gems"></canvas>
+<canvas id="game" aria-label="Flipside Isles: a voxel archipelago where gravity can be turned over, with an island above and its inverted twin overhead"></canvas>
+
+<div id="ui">
+  <div id="topbar">
+    <div>
+      <div id="hearts"></div>
+      <div id="charge"></div>
+    </div>
+    <div id="score">
+      <div id="score-lab">Glide cores</div>
+      <div id="core-num"><span id="core-count">0</span><span class="slash"> / </span><span id="core-total">8</span></div>
+      <div id="clock">00:00</div>
+    </div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="toast"></div>
+  <div id="hint"><b>WASD</b> move · <b>Space</b> jump · <b>F</b> flip gravity · <b>LMB</b> break · <b>RMB</b> place · <b>1-4</b> block</div>
+</div>
+
+<div class="screen" id="title">
+  <div class="panel">
+    <p class="eyebrow">A voxel sandbox with the sky underneath</p>
+    <h1>Flipside<br><em>Isles</em></h1>
+    <p class="lede">Two islands share one sky: a sunlit rock, and its inverted twin hanging overhead. Mine, build, and <b>turn gravity over</b> to walk the ceiling. Gather all <b>eight glide cores</b> — four are only reachable upside down.</p>
+    <dl class="keys">
+      <dt>WASD / Space</dt><dd>walk, jump along whichever way is down</dd>
+      <dt>F</dt><dd>flip gravity (costs one flip charge)</dd>
+      <dt>LMB / RMB</dt><dd>break a block / place the chosen block</dd>
+      <dt>1 – 4</dt><dd>turf, grit, stone, glowmoss</dd>
+      <dt>R / Esc</dt><dd>restart the isles / pause</dd>
+    </dl>
+    <button class="cta" id="start" type="button">Turn the world over</button>
+  </div>
+</div>
+
+<div class="screen hidden" id="pause">
+  <div class="panel">
+    <p class="eyebrow">Held between two skies</p>
+    <h2>Paused</h2>
+    <p class="notes">The isles wait. Gravity remembers which way it was pointing.</p>
+    <button class="cta" id="resume" type="button">Resume the descent</button>
+    <button class="cta ghost" id="restart-pause" type="button" style="margin-left:10px">Restart</button>
+  </div>
+</div>
+
+<div class="screen hidden" id="lost">
+  <div class="panel">
+    <p class="eyebrow">Adrift in the rift</p>
+    <h2>Lost to the open sky</h2>
+    <p class="notes">Nothing holds you between the islands once you leave them. The archipelago resets, same shape, same cores.</p>
+    <p class="stats" id="lost-stats"></p>
+    <button class="cta" id="retry-lost" type="button">Try the isles again</button>
+  </div>
+</div>
+
+<div class="screen hidden" id="won">
+  <div class="panel">
+    <p class="eyebrow">Every core gathered</p>
+    <h2>The isles are yours</h2>
+    <p class="notes">Eight glide cores, taken from both faces of the world. Build something that survives the next turn.</p>
+    <p class="stats" id="won-stats"></p>
+    <button class="cta" id="retry-won" type="button">Turn it over again</button>
+  </div>
+</div>
+
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

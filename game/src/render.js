@@ -1,138 +1,218 @@
-// Drawing: the visible tiles in flat colours, the digger, the aimed cell, the HUD (gems, clock,
-// the three blocks carried) and the title, pause, win and lost screens over the world.
-import { AIR, BLOCKS, GEMS, HOTBAR, PLAYER, TILE, VIEW } from './config.js';
-import { MODE_LOST, MODE_PAUSED, MODE_PLAY, MODE_TITLE, MODE_WON } from './game.js';
+// The look of Flipside Isles: one instanced box mesh per block kind, rebuilt only when the world
+// changes; a painted gradient sky; warm light from above and cold light from below so the inverted
+// ceiling reads as a second, stranger place; and the glide cores floating as faceted crystals.
+import * as THREE from '../vendor/three.min.js';
+import { BLOCKS, BLOCK, FOG_COLOR, SKY_BOTTOM, SKY_TOP, SUN_COLOR } from './config.js';
 
-const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-
-export function formatTime(seconds) {
-  const s = Math.floor(seconds);
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-}
+const CAPACITY_PAD = 0;
 
 export function createRenderer(canvas) {
-  canvas.width = VIEW.width;
-  canvas.height = VIEW.height;
-  const g = canvas.getContext('2d');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  function drawTiles(game) {
-    const { world, camera } = game;
-    const x0 = Math.floor(camera.x / TILE);
-    const y0 = Math.floor(camera.y / TILE);
-    for (let y = y0; y <= y0 + VIEW.height / TILE + 1; y += 1) {
-      for (let x = x0; x <= x0 + VIEW.width / TILE + 1; x += 1) {
-        const id = world.get(x, y);
-        if (id === AIR) continue;
-        const sx = Math.round(x * TILE - camera.x);
-        const sy = Math.round(y * TILE - camera.y);
-        g.fillStyle = BLOCKS[id].color;
-        g.fillRect(sx, sy, TILE, TILE);
-        g.strokeStyle = "rgba(0,0,0,0.18)";
-        g.lineWidth = 1;
-        g.strokeRect(sx + 0.5, sy + 0.5, TILE - 1, TILE - 1);
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(FOG_COLOR, 34, 108);
+
+  const camera = new THREE.PerspectiveCamera(78, 1, 0.08, 340);
+
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(280, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        topColor: { value: new THREE.Color(SKY_TOP) },
+        bottomColor: { value: new THREE.Color(SKY_BOTTOM) },
+      },
+      vertexShader: `
+        varying vec3 vWorld;
+        void main() {
+          vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 bottomColor;
+        varying vec3 vWorld;
+        void main() {
+          vec3 dir = normalize(vWorld - cameraPosition);
+          float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
+          vec3 col = mix(bottomColor, topColor, pow(h, 0.85));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    }),
+  );
+  scene.add(sky);
+
+  scene.add(new THREE.HemisphereLight(0xd6f4ff, 0x36344f, 1.3));
+  scene.add(new THREE.AmbientLight(0xc6dcea, 0.3));
+  const sun = new THREE.DirectionalLight(SUN_COLOR, 1.55);
+  sun.position.set(38, 70, 18);
+  scene.add(sun);
+  const under = new THREE.DirectionalLight(0x86dcff, 0.85);
+  under.position.set(-24, -50, 12);
+  scene.add(under);
+
+  const geometry = new THREE.BoxGeometry(1, 1, 1);
+  const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const dummy = new THREE.Object3D();
+  const tint = new THREE.Color();
+  const meshes = new Array(BLOCKS.length).fill(null);
+
+  function hash(x, y, z) {
+    const value = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453;
+    return value - Math.floor(value);
+  }
+
+  function dropMesh(id) {
+    const mesh = meshes[id];
+    if (!mesh) return;
+    scene.remove(mesh);
+    mesh.dispose();
+    meshes[id] = null;
+  }
+
+  function rebuild(world) {
+    const counts = new Uint32Array(BLOCKS.length);
+    const { sx, sy, sz, yMin } = world.extent;
+    for (let y = yMin; y < yMin + sy; y += 1) {
+      for (let z = 0; z < sz; z += 1) {
+        for (let x = 0; x < sx; x += 1) {
+          const id = world.get(x, y, z);
+          if (id !== BLOCK.AIR) counts[id] += 1;
+        }
       }
     }
-  }
-
-  function drawPlayer(game) {
-    const b = game.player.body;
-    const px = b.x * TILE - game.camera.x;
-    const py = b.y * TILE - game.camera.y;
-    g.fillStyle = '#f2d14b';
-    g.fillRect(px, py, PLAYER.width * TILE, PLAYER.height * TILE);
-    g.fillStyle = '#1d1d1d';
-    g.fillRect(px + (b.facing > 0 ? PLAYER.width * TILE - 8 : 4), py + 8, 4, 4);
-  }
-
-  function drawAim(game, mouse) {
-    const cell = game.cellAt(mouse.x, mouse.y);
-    if (!game.player.reaches(cell.x, cell.y)) return;
-    g.strokeStyle = '#ffffff';
-    g.lineWidth = 2;
-    g.strokeRect(cell.x * TILE - game.camera.x + 1, cell.y * TILE - game.camera.y + 1, TILE - 2, TILE - 2);
-  }
-
-  function drawHud(game) {
-    const { run } = game;
-    g.fillStyle = '#ffffff';
-    g.font = `bold 22px ${FONT}`;
-    g.textAlign = 'left';
-    g.fillText(`Gems ${run.gems} / ${GEMS}    Time ${formatTime(run.time)}`, 20, 36);
-    g.font = `16px ${FONT}`;
-    g.fillText('Sand falls when nothing holds it up', 20, 60);
-    HOTBAR.forEach((id, i) => {
-      const x = VIEW.width / 2 - 96 + i * 64;
-      const y = VIEW.height - 72;
-      g.fillStyle = 'rgba(0,0,0,0.5)';
-      g.fillRect(x, y, 56, 56);
-      g.fillStyle = BLOCKS[id].color;
-      g.fillRect(x + 12, y + 8, 32, 32);
-      g.strokeStyle = i === run.slot ? '#ffffff' : '#555555';
-      g.lineWidth = 3;
-      g.strokeRect(x, y, 56, 56);
-      g.fillStyle = '#ffffff';
-      g.font = `14px ${FONT}`;
-      g.textAlign = 'center';
-      g.fillText(String(run.carried[id]), x + 28, y + 54);
-    });
-    if (run.message) {
-      g.textAlign = 'center';
-      g.font = `bold 20px ${FONT}`;
-      g.fillText(run.message, VIEW.width / 2, 110);
+    for (let id = 1; id < BLOCKS.length; id += 1) dropMesh(id);
+    const cursor = new Uint32Array(BLOCKS.length);
+    const made = new Array(BLOCKS.length).fill(null);
+    for (let id = 1; id < BLOCKS.length; id += 1) {
+      if (counts[id] === 0) continue;
+      const mesh = new THREE.InstancedMesh(geometry, material, counts[id] + CAPACITY_PAD);
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      scene.add(mesh);
+      made[id] = mesh;
+    }
+    for (let y = yMin; y < yMin + sy; y += 1) {
+      for (let z = 0; z < sz; z += 1) {
+        for (let x = 0; x < sx; x += 1) {
+          const id = world.get(x, y, z);
+          if (id === BLOCK.AIR) continue;
+          const mesh = made[id];
+          if (!mesh) continue;
+          const at = cursor[id];
+          dummy.position.set(x + 0.5, y + 0.5, z + 0.5);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(at, dummy.matrix);
+          const base = BLOCKS[id];
+          const drift = 1 + (hash(x, y, z) - 0.5) * 2 * base.jitter;
+          tint.setHex(base.color).multiplyScalar(drift);
+          mesh.setColorAt(at, tint);
+          cursor[id] = at + 1;
+        }
+      }
+    }
+    for (let id = 1; id < BLOCKS.length; id += 1) {
+      const mesh = made[id];
+      if (!mesh) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      meshes[id] = mesh;
     }
   }
 
-  function card(lines) {
-    g.fillStyle = 'rgba(0,0,0,0.6)';
-    g.fillRect(0, 0, VIEW.width, VIEW.height);
-    g.fillStyle = '#ffffff';
-    g.textAlign = 'center';
-    lines.forEach(([text, size, y]) => {
-      g.font = `${size >= 40 ? 'bold ' : ''}${size}px ${FONT}`;
-      g.fillText(text, VIEW.width / 2, y);
+  const crystalGroup = new THREE.Group();
+  scene.add(crystalGroup);
+  let crystalMeshes = [];
+  const crystalGeometry = new THREE.OctahedronGeometry(0.34, 0);
+  const crystalMaterial = new THREE.MeshStandardMaterial({
+    color: 0xa9f7ff,
+    emissive: 0x4fe0ff,
+    emissiveIntensity: 1.6,
+    metalness: 0.25,
+    roughness: 0.22,
+  });
+
+  function setCores(cores) {
+    for (const mesh of crystalMeshes) {
+      crystalGroup.remove(mesh);
+      mesh.material = null;
+    }
+    crystalMeshes = cores.map((core) => {
+      const holder = new THREE.Group();
+      const gem = new THREE.Mesh(crystalGeometry, crystalMaterial);
+      holder.add(gem);
+      crystalGroup.add(holder);
+      return holder;
     });
   }
 
-  /** Paint the whole frame for `game` in its mode, `best` the best time kept (0 for none). */
-  function draw(game, mouse, best) {
-    g.fillStyle = '#9fd0ee';
-    g.fillRect(0, 0, VIEW.width, VIEW.height);
-    drawTiles(game);
-    drawPlayer(game);
-    const { run } = game;
-    if (run.mode === MODE_PLAY) {
-      drawAim(game, mouse);
-      drawHud(game);
-    } else if (run.mode === MODE_TITLE) {
-      card([
-        ['Pocket Quarry', 64, 250],
-        ['Dig through the ground and bring up all six gems.', 22, 310],
-        ['A / D walk, W or Space jump, left click dig, right click place, 1 to 3 pick a block', 18, 350],
-        ['Watch out: sand falls when nothing holds it up, so a shaft under sand caves in. Keep out of the lava.', 18, 380],
-        ['Press Space or click to start', 24, 450],
-        [best > 0 ? `Best time ${formatTime(best)}` : '', 18, 490],
-      ]);
-    } else if (run.mode === MODE_PAUSED) {
-      drawHud(game);
-      card([
-        ['Paused', 48, 330],
-        ['Press P or Space to go on', 22, 380],
-      ]);
-    } else if (run.mode === MODE_WON) {
-      card([
-        ['All six gems dug', 48, 290],
-        [`Time ${formatTime(run.time)}`, 30, 350],
-        [`${run.dug} blocks dug, ${run.placed} placed${best > 0 ? `, best ${formatTime(best)}` : ''}`, 20, 390],
-        ['Press Space to dig a new quarry', 22, 450],
-      ]);
-    } else if (run.mode === MODE_LOST) {
-      card([
-        [run.message || 'Run over', 48, 290],
-        [`${run.gems} of ${GEMS} gems in ${formatTime(run.time)}`, 26, 350],
-        ['Press Space to try a new quarry', 22, 420],
-      ]);
-    }
+  const highlight = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(1.006, 1.006, 1.006)),
+    new THREE.LineBasicMaterial({ color: 0xf2feff, transparent: true, opacity: 0.7 }),
+  );
+  highlight.visible = false;
+  scene.add(highlight);
+
+  const dustCount = 480;
+  const dustPositions = new Float32Array(dustCount * 3);
+  for (let i = 0; i < dustCount; i += 1) {
+    dustPositions[i * 3] = Math.random() * 64;
+    dustPositions[i * 3 + 1] = -6 + Math.random() * 38;
+    dustPositions[i * 3 + 2] = Math.random() * 64;
+  }
+  const dustGeometry = new THREE.BufferGeometry();
+  dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+  const dust = new THREE.Points(
+    dustGeometry,
+    new THREE.PointsMaterial({ color: 0xe6fcff, size: 0.07, transparent: true, opacity: 0.45, depthWrite: false }),
+  );
+  scene.add(dust);
+
+  let clock = 0;
+
+  function resize(width, height) {
+    renderer.setSize(width, height, false);
+    camera.aspect = width / Math.max(1, height);
+    camera.updateProjectionMatrix();
   }
 
-  return { draw };
+  function updateCrystals(cores, dt) {
+    clock += dt;
+    for (let i = 0; i < cores.length; i += 1) {
+      const core = cores[i];
+      const holder = crystalMeshes[i];
+      if (!holder) continue;
+      holder.visible = !core.taken;
+      holder.position.set(core.x, core.y + Math.sin(clock * 1.6 + core.phase) * 0.14, core.z);
+      holder.rotation.y = clock * 0.9 + core.phase;
+      holder.rotation.x = Math.sin(clock * 0.7 + core.phase) * 0.3;
+      holder.scale.setScalar(1 + Math.sin(clock * 2.1 + core.phase) * 0.06);
+    }
+    dust.rotation.y += dt * 0.004;
+  }
+
+  function draw(state, dt) {
+    const eye = state.eye;
+    const look = state.look;
+    camera.up.set(0, state.gravity.sign, 0);
+    camera.position.set(eye.x, eye.y, eye.z);
+    camera.lookAt(eye.x + look.x, eye.y + look.y, eye.z + look.z);
+    sky.position.copy(camera.position);
+    if (state.hit) {
+      highlight.visible = true;
+      highlight.position.set(state.hit.x + 0.5, state.hit.y + 0.5, state.hit.z + 0.5);
+    } else {
+      highlight.visible = false;
+    }
+    updateCrystals(state.cores, dt);
+    renderer.render(scene, camera);
+  }
+
+  return { rebuild, setCores, resize, draw };
 }
