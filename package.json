@@ -1,0 +1,8 @@
+{
+  "name": "flipside-isles",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/game.test.ts"
+  }
+}
