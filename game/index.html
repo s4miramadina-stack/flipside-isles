@@ -10,8 +10,11 @@
     --mint: #7de8c3;
     --amber: #ffcf6b;
     --rose: #ff8f9c;
+    --rift: #9a6bff;
+    --cyan: #5ff2ff;
     --deep: #081120;
     --line: rgba(190, 235, 235, 0.22);
+    --plate: rgba(5, 10, 19, 0.74);
   }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #081120; color: var(--ink); }
   body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
@@ -20,131 +23,227 @@
   #ui { position: fixed; inset: 0; pointer-events: none; }
   .hidden { display: none !important; }
 
+  .plate {
+    border: 1px solid var(--line); border-radius: 6px;
+    background: var(--plate);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
+    padding: 12px 16px;
+    font-family: "Cascadia Mono", ui-monospace, "Courier New", monospace;
+  }
+  .lab {
+    display: block; font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase;
+    color: rgba(220, 250, 250, 0.6);
+  }
+
   #topbar {
-    position: absolute; top: 18px; left: 22px; right: 22px;
+    position: absolute; top: 16px; left: 18px; right: 18px;
     display: flex; justify-content: space-between; align-items: flex-start;
     font-family: "Cascadia Mono", ui-monospace, "Courier New", monospace;
   }
-  #hearts { font-size: 22px; line-height: 1; letter-spacing: 5px; text-shadow: 0 2px 8px rgba(0,0,0,.55); }
+  #plate-left { width: 250px; }
+  #hearts { font-size: 30px; line-height: 1; letter-spacing: 6px; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
   .heart { color: var(--rose); }
-  .heart.spent { color: rgba(255, 255, 255, 0.18); }
-  #flip-meter { margin-top: 10px; width: 86px; }
-  #flip-row { display: flex; align-items: center; gap: 8px; }
-  #flip-label {
-    font-size: 9px; letter-spacing: 0.28em; text-transform: uppercase;
-    color: rgba(220, 250, 250, 0.55);
+  .heart.spent { color: rgba(255, 255, 255, 0.16); }
+  .stat { display: flex; align-items: center; gap: 12px; margin-top: 9px; }
+  .stat .lab { margin: 0; }
+  #flip-row { display: flex; align-items: center; gap: 10px; }
+  #charge { display: flex; gap: 5px; }
+  .pip { width: 26px; height: 10px; border-radius: 2px; background: rgba(220, 250, 250, 0.16); }
+  .pip.lit { background: var(--mint); box-shadow: 0 0 14px rgba(125, 232, 195, 0.6); }
+  #charge-track { height: 5px; margin-top: 6px; background: rgba(220, 250, 250, 0.12); overflow: hidden; border-radius: 2px; }
+  #charge-fill { height: 100%; width: 0%; background: var(--mint); box-shadow: 0 0 10px rgba(125, 232, 195, 0.5); }
+  #charge-track.cooling #charge-fill { background: var(--amber); box-shadow: 0 0 10px rgba(255, 207, 107, 0.5); }
+  #rift-track {
+    flex: 1; height: 10px; border-radius: 2px; overflow: hidden;
+    background: rgba(95, 242, 255, 0.12); border: 1px solid rgba(95, 242, 255, 0.25);
   }
-  #charge { display: flex; gap: 4px; }
-  .pip { width: 18px; height: 6px; border-radius: 1px; background: rgba(220, 250, 250, 0.16); }
-  .pip.lit { background: var(--mint); box-shadow: 0 0 10px rgba(125, 232, 195, 0.55); }
-  #charge-track { height: 3px; margin-top: 6px; background: rgba(220, 250, 250, 0.12); overflow: hidden; }
-  #charge-fill { height: 100%; width: 0%; background: var(--mint); box-shadow: 0 0 8px rgba(125, 232, 195, 0.5); }
-  #charge-track.cooling #charge-fill { background: var(--amber); box-shadow: 0 0 8px rgba(255, 207, 107, 0.5); }
+  #rift-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--cyan), var(--rift));
+    box-shadow: 0 0 14px rgba(122, 220, 255, 0.7);
+    transition: width 0.18s linear;
+  }
+  #anchor-count { font-size: 20px; color: var(--amber); letter-spacing: 0.08em; }
 
+  #center { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); text-align: center; }
   #side {
-    position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
-    padding: 5px 12px 4px; border: 1px solid rgba(125, 232, 195, 0.4); border-radius: 2px;
-    background: rgba(8, 17, 32, 0.55); color: var(--mint);
-    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 10px;
+    display: inline-block; padding: 5px 14px 4px; border: 1px solid rgba(125, 232, 195, 0.4); border-radius: 3px;
+    background: rgba(8, 17, 32, 0.6); color: var(--mint);
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 12px;
     letter-spacing: 0.3em; text-transform: uppercase; text-indent: 0.3em;
-    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
   }
   #side.under { color: var(--amber); border-color: rgba(255, 207, 107, 0.45); }
   #side.under::after { content: " ↑"; letter-spacing: 0; }
-
-  #flash {
-    position: fixed; inset: 0; z-index: 20; pointer-events: none;
-    background: var(--mint); opacity: 0; transition: opacity 0.3s ease;
+  #score-plate { margin-top: 8px; padding: 7px 22px 9px; }
+  #score-num { font-size: 42px; line-height: 1; color: #fff6de; letter-spacing: 0.04em; text-shadow: 0 0 22px rgba(255, 207, 107, 0.35); }
+  #score-pop {
+    position: absolute; left: 50%; top: 128px; transform: translateX(-50%);
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 20px; color: var(--mint);
+    opacity: 0; transition: opacity 0.2s ease, transform 0.2s ease; text-shadow: 0 0 14px rgba(125,232,195,.6);
   }
-  #flash.on { opacity: 0.42; }
+  #score-pop.show { opacity: 1; transform: translate(-50%, -14px); }
+  #level-badge {
+    margin-top: 7px; display: flex; gap: 16px; justify-content: center;
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 12px;
+    letter-spacing: 0.2em; text-transform: uppercase; color: rgba(238, 250, 250, 0.66);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+  }
+  #level-num { color: var(--amber); font-size: 15px; letter-spacing: 0.24em; }
+  #level-best { color: rgba(238, 250, 250, 0.5); }
+
+  #plate-right { text-align: right; min-width: 210px; }
+  #core-num { font-size: 44px; letter-spacing: 0.03em; color: var(--amber); line-height: 1; margin-top: 2px; }
+  #core-num .slash { color: rgba(255, 255, 255, 0.32); font-size: 26px; }
+  #clock { font-size: 20px; letter-spacing: 0.16em; color: rgba(220, 250, 250, 0.72); margin-top: 6px; }
+  #clock.warn { color: var(--amber); }
+  #clock.critical { color: var(--rose); animation: pulse 0.9s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  #flash { position: fixed; inset: 0; z-index: 20; pointer-events: none; background: var(--mint); opacity: 0; transition: opacity 0.3s ease; }
+  #flash.on { opacity: 0.36; }
   #flash.rose { background: var(--rose); }
+  #flash.rift { background: var(--rift); }
 
-  #score { text-align: right; text-shadow: 0 2px 8px rgba(0,0,0,.55); }
-  #score-lab { font-size: 10px; letter-spacing: 0.34em; color: rgba(220, 250, 250, 0.65); text-transform: uppercase; }
-  #core-num { font-size: 30px; letter-spacing: 0.04em; color: var(--amber); margin-top: 2px; }
-  #core-num .slash { color: rgba(255, 255, 255, 0.32); font-size: 20px; }
-  #clock { font-size: 12px; letter-spacing: 0.18em; color: rgba(220, 250, 250, 0.6); margin-top: 4px; }
-
-  #crosshair {
-    position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px;
-  }
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; }
   #crosshair::before, #crosshair::after {
-    content: ""; position: absolute; background: rgba(240, 255, 255, 0.85);
-    box-shadow: 0 0 4px rgba(0, 0, 0, 0.7);
+    content: ""; position: absolute; background: rgba(240, 255, 255, 0.85); box-shadow: 0 0 4px rgba(0, 0, 0, 0.7);
   }
   #crosshair::before { left: 8px; top: 1px; width: 2px; height: 16px; }
   #crosshair::after { top: 8px; left: 1px; height: 2px; width: 16px; }
 
   #hint {
-    position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
-    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 11px; letter-spacing: 0.14em;
-    color: rgba(230, 252, 252, 0.72); text-transform: uppercase; white-space: nowrap;
-    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 12px; letter-spacing: 0.1em;
+    color: rgba(230, 252, 252, 0.68); text-transform: uppercase; white-space: nowrap;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
   }
   #hint b { color: var(--mint); font-weight: 600; }
 
+  #hotbar {
+    position: absolute; bottom: 42px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 6px; padding: 7px; border-radius: 8px;
+    background: var(--plate); border: 1px solid var(--line);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
+    font-family: "Cascadia Mono", ui-monospace, monospace;
+  }
+  .slot {
+    min-width: 84px; padding: 6px 9px 5px; border: 1px solid rgba(190, 235, 235, 0.14); border-radius: 4px;
+    background: rgba(255, 255, 255, 0.03); text-align: center;
+  }
+  .slot .num { display: block; font-size: 10px; letter-spacing: 0.2em; color: rgba(238, 250, 250, 0.45); }
+  .slot .name { display: block; font-size: 13px; letter-spacing: 0.06em; color: rgba(238, 250, 250, 0.82); margin-top: 2px; }
+  .slot.anchor .name { color: var(--amber); }
+  .slot.active { border-color: var(--mint); background: rgba(125, 232, 195, 0.12); box-shadow: 0 0 16px rgba(125, 232, 195, 0.25) inset; }
+  .slot.anchor.active { border-color: var(--amber); background: rgba(255, 207, 107, 0.14); box-shadow: 0 0 16px rgba(255, 207, 107, 0.25) inset; }
+
+  #puzzle-hint {
+    position: absolute; left: 50%; bottom: 132px; transform: translate(-50%, 6px);
+    padding: 9px 18px; border: 1px solid rgba(255, 207, 107, 0.45); border-radius: 3px;
+    background: rgba(8, 17, 32, 0.86);
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 12px; letter-spacing: 0.1em;
+    color: var(--amber); text-transform: uppercase; white-space: nowrap;
+    opacity: 0; transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+  #puzzle-hint.show { opacity: 1; transform: translate(-50%, 0); }
+  #puzzle-hint b { color: var(--mint); font-weight: 600; letter-spacing: 0.2em; margin-right: 10px; }
+
   #toast {
-    position: absolute; left: 50%; bottom: 62px; transform: translate(-50%, 8px);
-    padding: 9px 16px; border: 1px solid var(--line); border-radius: 2px;
-    background: rgba(8, 17, 32, 0.82); font-family: "Cascadia Mono", ui-monospace, monospace;
-    font-size: 12px; letter-spacing: 0.08em; color: var(--ink);
+    position: absolute; left: 50%; bottom: 150px; transform: translate(-50%, 8px);
+    padding: 11px 20px; border: 1px solid var(--line); border-radius: 4px;
+    background: rgba(8, 17, 32, 0.9); font-family: "Cascadia Mono", ui-monospace, monospace;
+    font-size: 14px; letter-spacing: 0.06em; color: var(--ink);
     opacity: 0; transition: opacity 0.18s ease, transform 0.18s ease; white-space: nowrap;
   }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+  #caption {
+    position: fixed; left: 18px; top: 236px; z-index: 30;
+    padding: 10px 18px; border-left: 3px solid var(--amber);
+    background: rgba(6, 12, 22, 0.84);
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 14px; letter-spacing: 0.1em;
+    color: #f6fdfd; white-space: nowrap; pointer-events: none; opacity: 0;
+  }
+  #caption.show { opacity: 1; }
+
   .screen {
-    position: fixed; inset: 0; display: grid; place-items: center; padding: 24px;
-    background: radial-gradient(120% 100% at 50% 0%, rgba(30, 62, 90, 0.55), rgba(6, 12, 22, 0.86));
-    backdrop-filter: blur(5px);
+    position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 20px;
+    background: rgba(5, 11, 20, 0.36);
+    backdrop-filter: blur(2px);
   }
   .panel {
-    width: min(660px, 100%); padding: 40px 44px 36px;
-    border: 1px solid var(--line); border-radius: 3px;
-    background: linear-gradient(160deg, rgba(12, 26, 44, 0.92), rgba(8, 16, 28, 0.9));
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+    width: min(540px, 100%); padding: 26px 30px 24px;
+    border: 1px solid var(--line); border-radius: 4px;
+    background: rgba(10, 20, 34, 0.72);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
   }
   .eyebrow {
-    margin: 0 0 16px; font-family: "Cascadia Mono", ui-monospace, monospace;
-    font-size: 10px; letter-spacing: 0.36em; text-transform: uppercase; color: var(--mint);
+    margin: 0 0 10px; font-family: "Cascadia Mono", ui-monospace, monospace;
+    font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--mint);
   }
   h1 {
     margin: 0; font-family: Georgia, "Times New Roman", serif; font-weight: 400;
-    font-size: clamp(46px, 8vw, 82px); line-height: 0.92; letter-spacing: -0.025em; color: #f6fdfd;
+    font-size: clamp(38px, 6vw, 60px); line-height: 0.92; letter-spacing: -0.02em; color: #f6fdfd;
   }
   h1 em { font-style: italic; color: var(--mint); }
-  .lede { margin: 18px 0 26px; font-size: 15px; line-height: 1.6; color: rgba(230, 250, 250, 0.8); max-width: 52ch; }
+  .lede { margin: 12px 0 18px; font-size: 13.5px; line-height: 1.55; color: rgba(230, 250, 250, 0.82); max-width: 52ch; }
   .lede b { color: var(--amber); font-weight: 600; }
   .keys {
-    display: grid; grid-template-columns: auto 1fr; gap: 7px 18px; margin: 0 0 28px;
-    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 12px; color: rgba(226, 248, 248, 0.75);
+    display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; margin: 0 0 18px;
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 11px; color: rgba(226, 248, 248, 0.75);
   }
-  .keys dt { color: var(--ink); letter-spacing: 0.06em; }
+  .keys dt { color: var(--ink); letter-spacing: 0.05em; }
   .keys dd { margin: 0; }
   .cta {
-    appearance: none; border: 0; cursor: pointer; padding: 14px 26px;
-    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 12px;
-    letter-spacing: 0.24em; text-transform: uppercase;
+    appearance: none; border: 0; cursor: pointer; padding: 11px 22px;
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 11px;
+    letter-spacing: 0.22em; text-transform: uppercase;
     color: #062018; background: var(--mint);
-    box-shadow: 0 8px 30px rgba(125, 232, 195, 0.25);
+    box-shadow: 0 8px 30px rgba(125, 232, 195, 0.22);
     transition: background 0.15s ease, transform 0.15s ease;
   }
   .cta:hover { background: #a6f5d9; transform: translateY(-1px); }
   .cta.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
   .cta.ghost:hover { border-color: var(--mint); color: var(--mint); background: rgba(125, 232, 195, 0.06); }
   .stats {
-    margin: 20px 0 26px; font-family: "Cascadia Mono", ui-monospace, monospace;
-    font-size: 12px; letter-spacing: 0.12em; color: var(--amber);
+    margin: 14px 0 18px; font-family: "Cascadia Mono", ui-monospace, monospace;
+    font-size: 13px; letter-spacing: 0.08em; color: var(--amber); line-height: 1.7;
   }
-  .screen h2 {
-    margin: 0 0 10px; font-family: Georgia, serif; font-weight: 400; font-size: 40px; letter-spacing: -0.01em;
-  }
+  .screen h2 { margin: 0 0 8px; font-family: Georgia, serif; font-weight: 400; font-size: 34px; letter-spacing: -0.01em; }
   .screen p { margin: 0; }
-  .notes { margin: 0 0 22px; font-size: 14px; line-height: 1.6; color: rgba(230, 250, 250, 0.75); }
+  .notes { margin: 0 0 16px; font-size: 13px; line-height: 1.55; color: rgba(230, 250, 250, 0.76); }
+
+  .stars { display: flex; gap: 12px; margin: 4px 0 4px; font-size: 38px; line-height: 1; }
+  .stars span { color: rgba(255, 255, 255, 0.14); }
+  .stars span.lit { color: var(--amber); text-shadow: 0 0 22px rgba(255, 207, 107, 0.55); }
+  #clear h2 { color: var(--mint); }
+  #clear .big-score {
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 36px; color: #fff6de;
+    letter-spacing: 0.04em; margin: 10px 0 2px;
+  }
+  #clear .score-line {
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 12px;
+    letter-spacing: 0.12em; color: var(--amber); margin: 4px 0 4px;
+  }
+  #clear .best-line {
+    font-family: "Cascadia Mono", ui-monospace, monospace; font-size: 11px;
+    letter-spacing: 0.14em; color: rgba(238, 250, 250, 0.62); margin: 0 0 18px;
+  }
   #lost h2 { color: var(--rose); }
-  #won h2 { color: var(--mint); }
+
+  @media (max-width: 900px) {
+    #plate-left { width: 200px; }
+    #score-num { font-size: 34px; }
+    #core-num { font-size: 34px; }
+    .slot { min-width: 62px; }
+  }
   @media (max-width: 560px) {
-    .panel { padding: 28px 24px 26px; }
-    #hint { font-size: 9px; letter-spacing: 0.06em; }
+    .panel { padding: 20px 18px 18px; }
+    #hint { display: none; }
+    #hotbar { bottom: 10px; }
+    .slot { min-width: 50px; }
+    .slot .name { font-size: 10px; }
+    #puzzle-hint { font-size: 9px; white-space: normal; width: 82vw; text-align: center; bottom: 108px; }
+    #caption { font-size: 10px; white-space: normal; width: 84vw; }
   }
 </style>
 </head>
@@ -153,38 +252,52 @@
 
 <div id="ui">
   <div id="topbar">
-    <div>
+    <div class="plate" id="plate-left">
       <div id="hearts"></div>
-      <div id="flip-meter">
-        <div id="flip-row"><span id="flip-label">Flip</span><div id="charge"></div></div>
-        <div id="charge-track"><div id="charge-fill"></div></div>
-      </div>
+      <div class="stat" id="flip-row"><span class="lab">Flip</span><div id="charge"></div></div>
+      <div id="charge-track"><div id="charge-fill"></div></div>
+      <div class="stat"><span class="lab">Rift</span><div id="rift-track"><div id="rift-fill"></div></div></div>
+      <div class="stat"><span class="lab">Anchors</span><span id="anchor-count">6</span></div>
     </div>
-    <div id="score">
-      <div id="score-lab">Glide cores</div>
+    <div id="center">
+      <div id="side" class="hidden">Top side</div>
+      <div class="plate" id="score-plate"><span class="lab">Score</span><span id="score-num">0</span></div>
+      <div id="level-badge"><span id="level-num">Isle 1</span><span id="level-best">Best —</span></div>
+    </div>
+    <div class="plate" id="plate-right">
+      <span class="lab">Glide cores</span>
       <div id="core-num"><span id="core-count">0</span><span class="slash"> / </span><span id="core-total">8</span></div>
-      <div id="clock">00:00</div>
+      <div id="clock">02:32</div>
     </div>
   </div>
-  <div id="side" class="hidden">Top side</div>
+  <div id="score-pop"></div>
   <div id="crosshair"></div>
+  <div id="puzzle-hint"></div>
   <div id="toast"></div>
-  <div id="hint"><b>WASD</b> move · <b>Space</b> jump · <b>F</b> flip gravity · <b>LMB</b> break · <b>RMB</b> place · <b>1-4</b> block</div>
+  <div id="hotbar">
+    <div class="slot" data-slot="0"><span class="num">1</span><span class="name">sunmoss</span></div>
+    <div class="slot" data-slot="1"><span class="num">2</span><span class="name">embergrit</span></div>
+    <div class="slot" data-slot="2"><span class="num">3</span><span class="name">slate</span></div>
+    <div class="slot" data-slot="3"><span class="num">4</span><span class="name">lumenmoss</span></div>
+    <div class="slot anchor" data-slot="4"><span class="num">5</span><span class="name">anchor</span></div>
+  </div>
+  <div id="hint"><b>WASD</b> move · <b>Space</b> jump · <b>F</b> flip · <b>LMB/RMB</b> break/place · <b>1-5</b> block</div>
 </div>
 
 <div id="flash"></div>
+<div id="caption"></div>
 
 <div class="screen" id="title">
   <div class="panel">
     <p class="eyebrow">A voxel sandbox with the sky underneath</p>
     <h1>Flipside<br><em>Isles</em></h1>
-    <p class="lede">Two islands share one sky: a sunlit rock, and its inverted twin hanging overhead. Mine, build, and <b>turn gravity over</b> to walk the ceiling. Gather all <b>eight glide cores</b> — four are only reachable upside down.</p>
+    <p class="lede">Two islands, one sky, and gravity you can turn over. Every flip drops whatever you built unless it is tied to an <b>Anchor Stone</b> — and the rift climbs while you decide. Gather the glide cores, keep your bridges anchored, stay above the glow.</p>
     <dl class="keys">
       <dt>WASD / Space</dt><dd>walk, jump along whichever way is down</dd>
-      <dt>F</dt><dd>flip gravity (costs one flip charge)</dd>
+      <dt>F</dt><dd>flip gravity — loose builds fall, anchored builds hold</dd>
       <dt>LMB / RMB</dt><dd>break a block / place the chosen block</dd>
-      <dt>1 – 4</dt><dd>turf, grit, stone, glowmoss</dd>
-      <dt>R / Esc</dt><dd>restart the isles / pause</dd>
+      <dt>1 – 5</dt><dd>blocks 1-4, plus the Anchor Stone on 5</dd>
+      <dt>R / Esc</dt><dd>restart this isle / pause</dd>
     </dl>
     <button class="cta" id="start" type="button">Turn the world over</button>
   </div>
@@ -194,29 +307,32 @@
   <div class="panel">
     <p class="eyebrow">Held between two skies</p>
     <h2>Paused</h2>
-    <p class="notes">The isles wait. Gravity remembers which way it was pointing.</p>
+    <p class="notes">The isles wait. Gravity remembers which way it was pointing, the rift holds its breath, and the clock is stopped.</p>
     <button class="cta" id="resume" type="button">Resume the descent</button>
-    <button class="cta ghost" id="restart-pause" type="button" style="margin-left:10px">Restart</button>
+    <button class="cta ghost" id="restart-pause" type="button" style="margin-left:8px">Restart isle</button>
   </div>
 </div>
 
 <div class="screen hidden" id="lost">
   <div class="panel">
-    <p class="eyebrow">Adrift in the rift</p>
-    <h2>Lost to the open sky</h2>
-    <p class="notes">Nothing holds you between the islands once you leave them. The archipelago resets, same shape, same cores.</p>
+    <p class="eyebrow">The isle gives way</p>
+    <h2 id="lost-title">Lost to the open sky</h2>
+    <p class="notes" id="lost-notes">Nothing holds you between the islands once you leave them.</p>
     <p class="stats" id="lost-stats"></p>
-    <button class="cta" id="retry-lost" type="button">Try the isles again</button>
+    <button class="cta" id="retry-lost" type="button">Try the isle again</button>
   </div>
 </div>
 
-<div class="screen hidden" id="won">
+<div class="screen hidden" id="clear">
   <div class="panel">
-    <p class="eyebrow">Every core gathered</p>
-    <h2>The isles are yours</h2>
-    <p class="notes">Eight glide cores, taken from both faces of the world. Build something that survives the next turn.</p>
-    <p class="stats" id="won-stats"></p>
-    <button class="cta" id="retry-won" type="button">Turn it over again</button>
+    <p class="eyebrow" id="clear-eyebrow">Isle 1 cleared</p>
+    <h2 id="clear-title">WIN</h2>
+    <div class="big-score" id="clear-big-score">0</div>
+    <div class="stars" id="clear-stars"></div>
+    <p class="score-line" id="clear-score"></p>
+    <p class="best-line" id="clear-best"></p>
+    <button class="cta" id="next-level" type="button">Next isle</button>
+    <button class="cta ghost" id="retry-clear" type="button" style="margin-left:8px">Restart run</button>
   </div>
 </div>
 
