@@ -5,6 +5,7 @@ export function createCores(points) {
     x: point.x,
     y: point.y,
     z: point.z,
+    kind: point.kind ?? 'sun',
     taken: false,
     phase: index * 0.83,
   }));

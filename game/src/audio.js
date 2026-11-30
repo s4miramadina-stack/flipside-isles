@@ -68,13 +68,40 @@ export function createAudio() {
     },
     dig() {
       tone(150, 0.09, 'square', 0.05, -50);
+      tone(420, 0.05, 'triangle', 0.025, -180, 0.01);
     },
     place() {
       tone(330, 0.08, 'triangle', 0.06, 60);
+      tone(180, 0.06, 'sine', 0.035, -30, 0.01);
+    },
+    jump() {
+      tone(300, 0.12, 'triangle', 0.045, 190);
+    },
+    land() {
+      tone(110, 0.09, 'sine', 0.05, -40);
+    },
+    step() {
+      tone(90 + Math.random() * 30, 0.045, 'sine', 0.018, -20);
     },
     pickup() {
       tone(660, 0.14, 'sine', 0.07, 240);
       tone(990, 0.18, 'sine', 0.05, 200, 0.07);
+    },
+    levelClear() {
+      tone(523, 0.16, 'sine', 0.07);
+      tone(659, 0.16, 'sine', 0.06, 0, 0.13);
+      tone(784, 0.2, 'sine', 0.06, 0, 0.26);
+      tone(1046, 0.42, 'sine', 0.05, 80, 0.4);
+    },
+    star() {
+      tone(880, 0.1, 'triangle', 0.035, 240);
+    },
+    tick() {
+      tone(1200, 0.035, 'square', 0.016, -120);
+    },
+    crumble() {
+      whoosh(0.3, 0.032);
+      tone(70, 0.25, 'sawtooth', 0.03, -18);
     },
     flip() {
       whoosh();

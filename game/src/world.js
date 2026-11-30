@@ -4,7 +4,13 @@ import { BLOCK, BLOCKS, WORLD } from './config.js';
 
 export function createWorld() {
   const blocks = new Uint8Array(WORLD.sx * WORLD.sy * WORLD.sz);
+  // The provenance grid: 1 where the diver placed the block, 0 where the island grew it. Only placed
+  // blocks can come loose when gravity turns.
+  const placed = new Uint8Array(WORLD.sx * WORLD.sy * WORLD.sz);
   const floorY = WORLD.yMin;
+  // Which way is down, as the world's blocks see it. Phase glass is solid only while gravity is turned
+  // over, so the bridge exists for one side of the world at a time.
+  let downSign = 1;
 
   function index(x, y, z) {
     return ((y - floorY) * WORLD.sz + z) * WORLD.sx + x;
@@ -22,18 +28,38 @@ export function createWorld() {
   function set(x, y, z, id) {
     if (!inBounds(x, y, z)) return;
     blocks[index(x, y, z)] = id;
+    placed[index(x, y, z)] = 0;
+  }
+
+  /** Place a player-built block: recorded as placed so a flip can test what holds and what falls. */
+  function place(x, y, z, id) {
+    if (!inBounds(x, y, z)) return;
+    blocks[index(x, y, z)] = id;
+    placed[index(x, y, z)] = 1;
+  }
+
+  function isPlaced(x, y, z) {
+    if (!inBounds(x, y, z)) return false;
+    return placed[index(x, y, z)] === 1;
   }
 
   function solid(x, y, z) {
     const id = get(x, y, z);
-    return id !== BLOCK.AIR && BLOCKS[id].solid;
+    if (id === BLOCK.AIR) return false;
+    const info = BLOCKS[id];
+    if (!info.solid) return false;
+    return !info.phase || downSign < 0;
+  }
+
+  function setGravity(sign) {
+    downSign = sign < 0 ? -1 : 1;
   }
 
   function solidId(x, y, z) {
     return get(x, y, z);
   }
 
-  return { blocks, extent: WORLD, get, set, solid, solidId, inBounds };
+  return { blocks, placed, extent: WORLD, get, set, place, isPlaced, solid, solidId, inBounds, setGravity };
 }
 
 /**
@@ -67,7 +93,7 @@ export function raycast(world, origin, dir, maxDist) {
   let nz = 0;
 
   for (let guard = 0; guard < 256; guard += 1) {
-    if (world.solidId(x, y, z) !== 0) return { x, y, z, nx, ny, nz, id: world.solidId(x, y, z) };
+    if (world.solid(x, y, z)) return { x, y, z, nx, ny, nz, id: world.solidId(x, y, z) };
     if (tMaxX <= tMaxY && tMaxX <= tMaxZ) {
       if (tMaxX > maxDist) return null;
       x += stepX;

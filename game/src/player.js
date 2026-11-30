@@ -100,9 +100,11 @@ export function updatePlayer(world, player, sign, controls, dt) {
   if (player.vy < -PLAYER.maxFall) player.vy = -PLAYER.maxFall;
 
   player.grounded = bodyHits(world, player, -sign * 0.06) && player.vy * sign <= 0.0001;
+  let jumped = false;
   if (controls.jump && player.grounded) {
     player.vy = sign * PLAYER.jump;
     player.grounded = false;
+    jumped = true;
   }
 
   const dist = Math.max(Math.abs(player.vx), Math.abs(player.vy), Math.abs(player.vz)) * dt;
@@ -123,7 +125,7 @@ export function updatePlayer(world, player, sign, controls, dt) {
 
   const walking = player.grounded && (Math.abs(player.vx) + Math.abs(player.vz) > 0.6);
   player.stepTimer = walking ? player.stepTimer + dt : 0;
-  return { walking: walking && player.stepTimer > 0.34, landed: player.grounded };
+  return { walking: walking && player.stepTimer > 0.34, landed: player.grounded, jumped };
 }
 
 /** A safe start point on a known surface: `topY` is the y of the highest occupied block in the column. */

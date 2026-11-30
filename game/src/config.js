@@ -1,5 +1,6 @@
 // Flipside Isles' tuning and palette, all in one place: the voxel world's size, what each block is
-// made of, how the diver moves, and how much flip charge a body can hold.
+// made of, how the diver moves, how much flip charge a body can hold, and the two skies the world
+// turns between.
 
 export const WORLD = { sx: 64, sy: 48, sz: 64, yMin: -8 };
 export const Y_TOP = WORLD.yMin + WORLD.sy;
@@ -11,7 +12,7 @@ export const MODE = {
   PLAY: 'play',
   PAUSE: 'pause',
   LOST: 'lost',
-  WON: 'won',
+  CLEAR: 'clear',
 };
 
 export const BLOCK = {
@@ -24,23 +25,30 @@ export const BLOCK = {
   MOSS: 6,
   BRICK: 7,
   ORE: 8,
+  BRIDGE: 9,
+  ANCHOR: 10,
 };
 
-// colour is the base instance tint; jitter is how much each block's shade may drift, so a wall of
-// stone reads as many stones rather than one flat colour.
+// The isles' own palette. colour is the base instance tint; jitter is how much each block's shade may
+// drift, so a wall of slate reads as many stones rather than one flat colour. `phase` blocks are solid
+// only while gravity is turned over, which is what makes an upside-down bridge an actual rule.
 export const BLOCKS = [
   null,
-  { name: 'turf', color: 0x63c98f, jitter: 0.09, solid: true, breakable: true },
-  { name: 'soil', color: 0x7a5b46, jitter: 0.1, solid: true, breakable: true },
-  { name: 'stone', color: 0x6b7385, jitter: 0.12, solid: true, breakable: true },
-  { name: 'grit', color: 0xdbab63, jitter: 0.1, solid: true, breakable: true },
-  { name: 'wood', color: 0x9a6039, jitter: 0.08, solid: true, breakable: true },
-  { name: 'moss', color: 0x4fd8c4, jitter: 0.14, solid: true, breakable: true },
-  { name: 'brick', color: 0x9b74d8, jitter: 0.1, solid: true, breakable: true },
-  { name: 'ore', color: 0xffc857, jitter: 0.05, solid: true, breakable: true, givesFlip: true },
+  { name: 'sunmoss', color: 0x63cf92, jitter: 0.1, solid: true, breakable: true },
+  { name: 'loam', color: 0x7d5a43, jitter: 0.11, solid: true, breakable: true },
+  { name: 'slate', color: 0x67728a, jitter: 0.13, solid: true, breakable: true },
+  { name: 'embergrit', color: 0xdca863, jitter: 0.1, solid: true, breakable: true },
+  { name: 'driftwood', color: 0x92603c, jitter: 0.09, solid: true, breakable: true },
+  { name: 'lumenmoss', color: 0x46dcc6, jitter: 0.13, solid: true, breakable: true },
+  { name: 'runebrick', color: 0x9b74d8, jitter: 0.09, solid: true, breakable: true },
+  { name: 'chargeore', color: 0xffc857, jitter: 0.05, solid: true, breakable: true, givesFlip: true },
+  { name: 'phaseglass', color: 0x7ce8ff, jitter: 0.04, solid: true, breakable: true, phase: true },
+  { name: 'anchor stone', color: 0xffb347, jitter: 0.03, solid: true, breakable: true, anchor: true },
 ];
 
-export const HOTBAR = [BLOCK.TURF, BLOCK.GRIT, BLOCK.STONE, BLOCK.MOSS];
+export const HOTBAR = [BLOCK.TURF, BLOCK.GRIT, BLOCK.STONE, BLOCK.MOSS, BLOCK.ANCHOR];
+export const ANCHOR_START = 6;
+export const ANCHOR_PER_CORE = 2;
 
 export const PLAYER = {
   half: 0.34,
@@ -57,12 +65,13 @@ export const HEALTH_MAX = 3;
 export const FLIP_MAX = 3;
 export const FLIP_COOLDOWN = 0.35;
 export const FLIP_RECHARGE = 4.5;
-export const CORE_COUNT = 8;
 export const REACH = 6.5;
 export const VOID_LOW = WORLD.yMin - 1.5;
 export const VOID_HIGH = Y_TOP + 1.5;
 
-export const SUN_COLOR = 0xfff0c9;
-export const SKY_TOP = 0x1b2f5c;
-export const SKY_BOTTOM = 0x8fd7d2;
-export const FOG_COLOR = 0x8fc7cf;
+// Two skies, one for the sunlit face and one for the underside: warm and open above, deep indigo and
+// ember below, so a flip is a change of place and not only of direction.
+export const SKY = {
+  top: { top: 0x2a5c8f, bottom: 0xc2e8e8, fog: 0xa9d5d8, sun: 0xfff1cc, under: 0x8cd8ff },
+  under: { top: 0x141b3d, bottom: 0xe39a68, fog: 0xc0927f, sun: 0xffc48a, under: 0x9a7cff },
+};
